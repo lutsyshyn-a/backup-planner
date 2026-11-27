@@ -1,0 +1,45 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Backup Planner",
+  "version": "0.1.0-alpha.1",
+  "identifier": "ua.backupplanner.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Backup Planner",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 680,
+        "minHeight": 520,
+        "center": true,
+        "visible": false,
+        "decorations": false,
+        "resizable": true,
+        "shadow": true,
+        "dragDropEnabled": false,
+        "backgroundColor": "#14141c"
+      }
+    ],
+    "security": {
+      "capabilities": ["main-desktop"],
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; object-src 'none'; base-uri 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": { "languages": ["Ukrainian"] }
+    }
+  }
+}

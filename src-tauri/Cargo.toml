@@ -1,0 +1,16 @@
+[package]
+name = "backup-planner"
+version = "0.1.0-alpha.1"
+description = "Локальний планер резервного копіювання"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dunce = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-window-state = "2"
