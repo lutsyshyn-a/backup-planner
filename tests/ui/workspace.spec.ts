@@ -72,7 +72,7 @@ test('autofills a PostgreSQL URL, tests the connection and accepts the directory
 });
 
 test('shows password, sequential batch status, logs and archive details', async ({ page }) => {
-  await mockDesktop(page, [fixtureProject('Тест A'), fixtureProject('Тест Б')]);
+  const { completeBackup } = await mockDesktop(page, [fixtureProject('Тест A'), fixtureProject('Тест Б')]);
   await page.goto('/');
   await page.getByRole('button', { name: 'Запустити всі бекапи' }).click();
   const prompt = page.getByRole('dialog', { name: 'Пароль PostgreSQL' });
@@ -83,9 +83,11 @@ test('shows password, sequential batch status, logs and archive details', async 
   await prompt.getByRole('button', { name: 'Показати пароль', exact: true }).click();
   await expect(prompt.getByLabel('Пароль', { exact: true })).toHaveAttribute('type', 'text');
   await prompt.getByRole('button', { name: 'Продовжити' }).click();
-  const progress = page.getByRole('progressbar');
+  const progress = page.getByRole('progressbar', { name: 'Виконання резервного копіювання', exact: true });
   await expect(progress).toBeVisible();
   expect(await progress.getAttribute('aria-valuenow')).toBeNull();
+  await completeBackup();
+  await expect(progress).toHaveCount(0);
   await expect(page.getByText('2 з 2 завершено', { exact: true })).toBeVisible();
   const console = page.getByRole('region', { name: 'Консоль логів' });
   await expect(console).toContainText('Архів створено та перевірено.');

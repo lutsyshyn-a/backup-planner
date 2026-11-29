@@ -29,7 +29,6 @@ export async function mockDesktop(page: Page, projects: Project[] = [], offerUpd
     const listeners = new Map<number, { callback: number; event: string }>();
     const callbacks = new Map<number, (value: unknown) => void>();
     let sequence = 0;
-    let settle: number | undefined;
     let clipboard = '';
     const fail = (code: string, message: string) => { throw { code, message, exitCode: null }; };
 
@@ -74,7 +73,6 @@ export async function mockDesktop(page: Page, projects: Project[] = [], offerUpd
 
     function finish(outcome: RunRecord['outcome']) {
       if (!state.activeRun) return;
-      window.clearTimeout(settle);
       record(state.activeRun, outcome);
       runNext();
       changed();
@@ -152,7 +150,6 @@ export async function mockDesktop(page: Page, projects: Project[] = [], offerUpd
           if (state.activeRun?.id !== action.id || action.password !== fixturePassword) return fail('password', 'Введіть пароль PostgreSQL.');
           state.activeRun.stage = 'dumping';
           state.activeRun.logs.push({ at: new Date().toISOString(), level: 'INFO', text: 'pg_dump записує дані до архіву.' });
-          settle = window.setTimeout(() => finish('success'), 1600);
           break;
         case 'skip':
           finish('skipped');
@@ -203,6 +200,21 @@ export async function mockDesktop(page: Page, projects: Project[] = [], offerUpd
         },
       },
       readTestClipboard: () => clipboard,
+      completeTestBackup() {
+        if (state.activeRun?.stage !== 'dumping') {
+          throw new Error('Expected a test backup in the dumping stage.');
+        }
+        finish('success');
+      },
     });
   }, { seed, folder: folderFixture, fixturePassword: fakePassword, offerUpdate });
+
+  return {
+    completeBackup: () => page.evaluate(() => {
+      if (!('completeTestBackup' in window) || typeof window.completeTestBackup !== 'function') {
+        throw new Error('The test desktop is not initialized.');
+      }
+      window.completeTestBackup();
+    }),
+  };
 }
