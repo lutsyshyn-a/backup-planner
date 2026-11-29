@@ -12,6 +12,13 @@ test-results/
 artifacts/
 *.log
 *.local
+*.dump
+*.partial
+*.pgpass
+.pgpass
+pgpass.conf
+*.pfx
+*.key
 .env
 .env.*
 Thumbs.db

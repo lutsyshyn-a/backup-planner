@@ -2,16 +2,6 @@ export const providers = {
   supabase: 'Supabase',
   neon: 'Neon',
   postgresql: 'PostgreSQL',
-  other: 'Інший',
-} as const;
-
-export const databaseTypes = {
-  postgresql: 'PostgreSQL',
-  mysql: 'MySQL / MariaDB',
-  sqlserver: 'SQL Server',
-  sqlite: 'SQLite',
-  mongodb: 'MongoDB',
-  other: 'Інший',
 } as const;
 
 export const projectColors = {
@@ -38,11 +28,10 @@ export interface ProjectDraft {
   name: string;
   description: string;
   provider: keyof typeof providers;
-  databaseType: keyof typeof databaseTypes;
   color: keyof typeof projectColors;
   icon: keyof typeof projectIcons;
-  scriptPath: string;
-  workingDirectory: string;
+  connection: Connection;
+  rememberPassword: boolean;
   backupDirectory: string;
   intervalDays: number;
 }
@@ -50,10 +39,30 @@ export interface ProjectDraft {
 export interface Project extends ProjectDraft {
   id: string;
   lastSuccessAt: string | null;
+  archiveIssue: 'missing' | 'unavailable' | null;
 }
 
+export interface Connection {
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  caFile: string;
+}
+
+export type Stage = 'preparing' | 'waiting-password' | 'connecting' | 'dumping' | 'verifying' | 'finalizing';
+export const stageLabels: Record<Stage, string> = {
+  preparing: 'Готується',
+  'waiting-password': 'Очікує пароля',
+  connecting: 'Перевіряє підключення',
+  dumping: 'Створює копію',
+  verifying: 'Перевіряє архів',
+  finalizing: 'Зберігає архів',
+};
+
 export type Freshness = 'current' | 'due-soon' | 'overdue' | 'never';
-export type Outcome = 'success' | 'error' | 'missing';
+export type Outcome = 'success' | 'warning' | 'error' | 'cancelled' | 'interrupted' | 'skipped';
+export type Availability = 'available' | 'missing' | 'unavailable' | 'checking';
 export type LogLevel = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR';
 
 export interface LogEntry {
@@ -68,9 +77,22 @@ export interface RunRecord {
   projectName: string;
   startedAt: string;
   finishedAt: string;
+  durationMs: number;
   outcome: Outcome;
   exitCode: number | null;
+  archive: Archive | null;
+  availability: Availability | null;
+  dumpVersion: string | null;
+  serverVersion: string | null;
+  errorCode: string | null;
   logs: LogEntry[];
+}
+
+export interface Archive {
+  name: string;
+  path: string;
+  sizeBytes: number;
+  verification: 'catalog' | 'full';
 }
 
 export interface Preferences {
@@ -88,6 +110,27 @@ export interface WorkspaceData {
 
 export interface PlannerData extends WorkspaceData {
   preferences: Preferences;
+  settings: BackupSettings;
+  preferencesInitialized: boolean;
+}
+
+export interface BackupSettings {
+  backupRoot: string;
+  toolDirectory: string;
+  fullVerification: boolean;
+}
+
+export interface ToolInfo {
+  directory: string;
+  dumpVersion: string;
+  restoreVersion: string;
+  psqlVersion: string;
+}
+
+export interface ToolScan {
+  candidates: ToolInfo[];
+  selected: ToolInfo | null;
+  issue: string | null;
 }
 
 export interface QueuedRun {
@@ -98,12 +141,18 @@ export interface QueuedRun {
 export interface ActiveRun extends QueuedRun {
   projectName: string;
   startedAt: string;
+  stage: Stage;
   logs: LogEntry[];
 }
 
 export interface Batch {
   total: number;
   completed: number;
+  successful: number;
+  warnings: number;
+  failed: number;
+  cancelled: number;
+  skipped: number;
 }
 
 export interface PlannerSnapshot extends PlannerData {
@@ -111,6 +160,10 @@ export interface PlannerSnapshot extends PlannerData {
   activeRun: ActiveRun | null;
   batch: Batch | null;
   storageIssue: boolean;
+  toolScan: ToolScan;
+  recovered: boolean;
+  ready: boolean;
+  startupError: string | null;
 }
 
 export const defaultPreferences: Preferences = {
@@ -125,11 +178,14 @@ export const blankProject: ProjectDraft = {
   name: '',
   description: '',
   provider: 'postgresql',
-  databaseType: 'postgresql',
   color: 'violet',
   icon: 'database',
-  scriptPath: '',
-  workingDirectory: '',
+  connection: { host: '', port: 5432, database: 'postgres', username: 'postgres', caFile: '' },
+  rememberPassword: false,
   backupDirectory: '',
   intervalDays: 7,
 };
+
+export const defaultBackupSettings: BackupSettings = { backupRoot: '', toolDirectory: '', fullVerification: true };
+
+export const hasArchive = (outcome: Outcome) => outcome === 'success' || outcome === 'warning';

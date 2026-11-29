@@ -1,7 +1,11 @@
 import { addDays, dateKey, daysBetween } from './dates';
-import type { Freshness, Outcome, PlannerSnapshot, Project, RunRecord, WorkspaceData } from './models';
+import type { Freshness, Outcome, PlannerSnapshot, Project, RunRecord, Stage, WorkspaceData } from './models';
+import { hasArchive } from './models';
 
-export type ProjectStatus = Freshness | Outcome | 'queued' | 'running';
+export type ProjectStatus = Freshness | Outcome | Stage | 'queued' | 'archive-missing' | 'disk-unavailable';
+
+export const outcomeOrder: Outcome[] = ['success', 'warning', 'error', 'cancelled', 'interrupted', 'skipped'];
+export const stageStatuses = new Set<ProjectStatus>(['preparing', 'waiting-password', 'connecting', 'dumping', 'verifying', 'finalizing']);
 
 export function recommendedDate(project: Project, now: Date) {
   return project.lastSuccessAt
@@ -47,12 +51,14 @@ export function getProjectStatus(
   latest: RunRecord | undefined,
   now: Date,
 ): ProjectStatus {
-  if (snapshot.activeRun?.projectId === project.id) return 'running';
+  if (snapshot.activeRun?.projectId === project.id) return snapshot.activeRun.stage;
   if (snapshot.queue.some((job) => job.projectId === project.id)) return 'queued';
   if (latest && latest.finishedAt >= (project.lastSuccessAt ?? '')) {
-    if (latest.outcome !== 'success') return latest.outcome;
-    if (now.getTime() - Date.parse(latest.finishedAt) < 12_000) return 'success';
+    if (!hasArchive(latest.outcome)) return latest.outcome;
+    if (latest.availability === 'available' && now.getTime() - Date.parse(latest.finishedAt) < 12_000) return latest.outcome;
   }
+  if (project.archiveIssue === 'missing') return 'archive-missing';
+  if (project.archiveIssue === 'unavailable') return 'disk-unavailable';
   return getFreshness(project, now);
 }
 
@@ -76,7 +82,7 @@ export function calendarEvents(data: WorkspaceData, now: Date) {
   }
 
   for (const run of data.history) {
-    if (run.outcome === 'success') {
+    if (hasArchive(run.outcome)) {
       insert({ id: run.id, type: 'completed', name: run.projectName, date: new Date(run.finishedAt), run });
     }
   }

@@ -3,9 +3,9 @@ import { FolderOpen, MoreHorizontal, Play, SearchX, Server, Timer, Activity } fr
 import { useCallback, useMemo, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { formatDateTime } from '../../domain/dates';
-import { databaseTypes, providers } from '../../domain/models';
+import { providers } from '../../domain/models';
 import type { PlannerSnapshot, Project } from '../../domain/models';
-import { getFreshness, getProjectStatus, latestRuns } from '../../domain/selectors';
+import { getFreshness, getProjectStatus, latestRuns, stageStatuses } from '../../domain/selectors';
 import type { ProjectStatus } from '../../domain/selectors';
 import { EmptyState, IconButton, StatusPill, statusInfo } from '../../ui/primitives';
 import { ProjectGlyph, ProviderLabel } from '../../ui/project-identity';
@@ -21,7 +21,7 @@ interface ProjectActions {
   onDelete: (project: Project) => void;
 }
 
-const isProjectBusy = (status: ProjectStatus) => status === 'running' || status === 'queued';
+const isProjectBusy = (status: ProjectStatus) => stageStatuses.has(status) || status === 'queued';
 
 export function ProjectCollection({ snapshot, now, search, onClearSearch, onAdd, ...actions }: ProjectActions & {
   snapshot: PlannerSnapshot;
@@ -37,7 +37,7 @@ export function ProjectCollection({ snapshot, now, search, onClearSearch, onAdd,
   const latest = useMemo(() => latestRuns(snapshot.history), [snapshot.history]);
   const query = search.trim().toLocaleLowerCase('uk-UA');
   const matched = snapshot.projects.filter((project) => [
-    project.name, project.description, providers[project.provider], databaseTypes[project.databaseType],
+    project.name, project.description, providers[project.provider], project.connection.database,
   ].join(' ').toLocaleLowerCase('uk-UA').includes(query));
   const menuProject = matched.find((project) => project.id === menu?.projectId);
   const statusOf = (project: Project) => getProjectStatus(project, snapshot, latest.get(project.id), now);
@@ -57,8 +57,9 @@ export function ProjectCollection({ snapshot, now, search, onClearSearch, onAdd,
   if (!snapshot.projects.length) {
     return (
       <div className="surface empty-surface">
-        <EmptyState icon={Server} title="Додайте перший проєкт" description="Збережіть налаштування скрипта, щоб спробувати демонстраційний запуск.">
-          <button type="button" className="button button-secondary" onClick={onAdd}>Додати проєкт</button>
+        <EmptyState icon={Server} title={snapshot.ready ? 'Додайте перший проєкт' : 'Робочий простір'}
+          description={snapshot.ready ? 'Налаштуйте підключення PostgreSQL і виберіть папку для резервних копій.' : undefined}>
+          {snapshot.ready && <button type="button" className="button button-secondary" onClick={onAdd}>Додати проєкт</button>}
         </EmptyState>
       </div>
     );
@@ -138,8 +139,8 @@ function ProjectItem({ project, status, now, cards, onRun, onFolder, onMenu, men
   menuOpen: boolean;
 }) {
   const inQueue = isProjectBusy(status);
-  const runLabel = status === 'running' ? 'Виконується' : status === 'queued' ? 'У черзі' : 'Запустити';
-  const runIcon = status === 'running' ? Activity : status === 'queued' ? Timer : Play;
+  const runLabel = inQueue ? statusInfo[status].label : 'Запустити';
+  const runIcon = status === 'queued' ? Timer : inQueue ? Activity : Play;
   const last = project.lastSuccessAt
     ? <time dateTime={project.lastSuccessAt}>{formatDateTime(project.lastSuccessAt)}</time>
     : <span className="no-date" aria-label="Успішних запусків ще немає">—</span>;

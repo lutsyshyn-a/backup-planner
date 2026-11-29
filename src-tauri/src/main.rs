@@ -1,39 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::{Component, Path, Prefix};
+mod core;
+mod ipc;
 
-use tauri_plugin_opener::OpenerExt;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
-fn is_local_disk(path: &Path) -> bool {
-    path.is_absolute()
-        && matches!(
-            path.components().next(),
-            Some(Component::Prefix(prefix))
-                if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
-        )
-}
-
-#[tauri::command]
-fn open_backup_directory(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    let path = Path::new(&path);
-    if !is_local_disk(path) {
-        return Err("Виберіть папку на локальному диску.".into());
-    }
-
-    let folder =
-        dunce::canonicalize(path).map_err(|_| "Папку не знайдено або немає доступу до неї.")?;
-    if !is_local_disk(&folder) || !folder.is_dir() {
-        return Err("Виберіть наявну папку на локальному диску.".into());
-    }
-
-    let folder = folder
-        .to_str()
-        .ok_or("Не вдалося прочитати шлях до папки.")?;
-    app.opener()
-        .open_path(folder, None::<&str>)
-        .map_err(|_| "Не вдалося відкрити папку в Провіднику.".into())
-}
+use core::model::Failure;
+use core::planner::Planner;
+use ipc::PlannerState;
 
 fn main() {
     tauri::Builder::default()
@@ -50,22 +28,61 @@ fn main() {
                 )
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![open_backup_directory])
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let planner = app
+                .path()
+                .app_local_data_dir()
+                .map_err(|_| Failure::storage())
+                .and_then(|directory| {
+                    Planner::open(
+                        directory,
+                        Box::new(move || {
+                            let _ = handle.emit_to("main", "planner-changed", ());
+                        }),
+                    )
+                    .map(Arc::new)
+                });
+            if let Ok(planner) = &planner {
+                let planner = Arc::clone(planner);
+                tauri::async_runtime::spawn(async move {
+                    tokio::join!(planner.scan_tools(), planner.refresh_files());
+                });
+            }
+            app.manage(PlannerState {
+                planner,
+                closing: AtomicBool::new(false),
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let Some(state) = window.try_state::<PlannerState>() else {
+                    return;
+                };
+                let Ok(planner) = &state.planner else {
+                    return;
+                };
+                if !planner.busy() {
+                    return;
+                }
+                api.prevent_close();
+                if state.closing.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+                let app = window.app_handle().clone();
+                let planner = Arc::clone(planner);
+                tauri::async_runtime::spawn(async move {
+                    planner.close().await;
+                    app.exit(0);
+                });
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            ipc::planner_snapshot,
+            ipc::planner_action,
+            ipc::planner_pick_path
+        ])
         .run(tauri::generate_context!())
         .expect("could not start Backup Planner");
-}
-
-#[cfg(all(test, windows))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_accepts_absolute_drive_paths() {
-        assert!(is_local_disk(Path::new(r"D:\Backups")));
-        assert!(is_local_disk(Path::new(r"\\?\D:\Backups")));
-        assert!(!is_local_disk(Path::new(r"\\server\share\Backups")));
-        assert!(!is_local_disk(Path::new(r"\\?\UNC\server\share\Backups")));
-        assert!(!is_local_disk(Path::new(r"\\.\PhysicalDrive0")));
-        assert!(!is_local_disk(Path::new(r"D:Backups")));
-    }
 }

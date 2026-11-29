@@ -1,18 +1,21 @@
-import { History, SearchX, SquareTerminal } from 'lucide-react';
+import { FolderOpen, History, Info, SearchX, SquareTerminal } from 'lucide-react';
 import { useState } from 'react';
-import { dateKey, daysBetween, formatDateTime, formatRunDuration } from '../domain/dates';
+import { dateKey, daysBetween, formatBytes, formatDateTime, formatDuration } from '../domain/dates';
 import type { Outcome, Project, RunRecord } from '../domain/models';
 import { useClock } from '../state/use-clock';
-import { EmptyState, StatusPill, statusInfo } from '../ui/primitives';
+import { outcomeOrder } from '../domain/selectors';
+import { EmptyState, IconButton, StatusPill, statusInfo } from '../ui/primitives';
 
 type Period = 'all' | '7' | '30' | '90' | 'custom';
 
-export function HistoryPage({ projects, records, projectId, onProjectChange, onLogs }: {
+export function HistoryPage({ projects, records, projectId, onProjectChange, onLogs, onDetails, onFolder }: {
   projects: Project[];
   records: RunRecord[];
   projectId: string;
   onProjectChange: (id: string) => void;
   onLogs: (run: RunRecord) => void;
+  onDetails: (run: RunRecord) => void;
+  onFolder: (run: RunRecord) => void;
 }) {
   const [status, setStatus] = useState<Outcome | ''>('');
   const [period, setPeriod] = useState<Period>('all');
@@ -37,7 +40,6 @@ export function HistoryPage({ projects, records, projectId, onProjectChange, onL
     const days = daysBetween(start, now);
     return days >= 0 && days < Number(period);
   });
-  const symbols = ['success', 'error', 'missing'] as const;
 
   function reset() {
     onProjectChange('');
@@ -65,7 +67,7 @@ export function HistoryPage({ projects, records, projectId, onProjectChange, onL
             <span>Статус</span>
             <select value={status} onChange={(event) => setStatus(event.target.value as Outcome | '')}>
               <option value="">Усі статуси</option>
-              {symbols.map((value) => <option key={value} value={value}>{statusInfo[value].label}</option>)}
+              {outcomeOrder.map((value) => <option key={value} value={value}>{statusInfo[value].label}</option>)}
             </select>
           </label>
           <label className="filter-field">
@@ -96,21 +98,29 @@ export function HistoryPage({ projects, records, projectId, onProjectChange, onL
             <table className="history-table" aria-labelledby="history-table-title">
               <thead><tr>
                 <th scope="col">Проєкт</th><th scope="col">Час запуску</th><th scope="col">Тривалість</th>
-                <th scope="col">Результат</th><th scope="col">Код</th><th scope="col" className="history-log-heading">Журнал</th>
+                <th scope="col">Результат</th><th scope="col">Код</th><th scope="col">Архів</th><th scope="col" className="history-log-heading">Дії</th>
               </tr></thead>
               <tbody>
                 {visible.map((run) => (
                   <tr key={run.id}>
                     <th scope="row">{run.projectName}</th>
                     <td><time dateTime={run.startedAt}>{formatDateTime(run.startedAt)}</time></td>
-                    <td className="time-cell">{formatRunDuration(run.startedAt, run.finishedAt)}</td>
+                    <td className="time-cell">{formatDuration(run.durationMs)}</td>
                     <td><StatusPill status={run.outcome} /></td>
                     <td className="time-cell">{run.exitCode ?? '—'}</td>
-                    <td>
+                    <td className="history-archive">
+                      {!run.archive ? '—' : run.availability === 'missing' ? <StatusPill status="archive-missing" />
+                        : run.availability === 'unavailable' ? <StatusPill status="disk-unavailable" />
+                          : run.availability === 'checking' ? 'Перевіряємо…'
+                            : <span title={run.archive.name}>{formatBytes(run.archive.sizeBytes)} · {run.archive.verification === 'full' ? 'Повна' : 'Каталог'}</span>}
+                    </td>
+                    <td><div className="history-actions">
+                      {run.archive && <IconButton icon={FolderOpen} label={'Папка архіву · ' + run.projectName} onClick={() => onFolder(run)} />}
+                      <IconButton icon={Info} label={'Деталі · ' + run.projectName} onClick={() => onDetails(run)} />
                       <button type="button" className="button button-subtle history-log-button" aria-label={'Логи · ' + run.projectName} onClick={() => onLogs(run)}>
                         <SquareTerminal size={15} aria-hidden="true" /><span>Логи</span>
                       </button>
-                    </td>
+                    </div></td>
                   </tr>
                 ))}
               </tbody>

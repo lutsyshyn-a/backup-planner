@@ -198,6 +198,9 @@
 .history-table :is(th, td):last-child { text-align: end; }
 .history-table .time-cell { font-variant-numeric: tabular-nums; }
 .history-log-button { min-height: 27px; padding-inline: 6px; color: var(--accent); }
+.history-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+.history-actions .icon-button { width: 27px; height: 27px; }
+.history-archive span { white-space: nowrap; }
 
 .calendar-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(224px, 0.47fr); align-items: start; gap: 13px; }
 .calendar-panel { padding: 14px; }
@@ -334,6 +337,12 @@ button.calendar-event:hover { border-color: var(--line); background: var(--surfa
 .about-identity { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .about-panel .brand-mark { width: 30px; height: 30px; }
 .about-panel .brand-mark svg { width: 17px; height: 17px; }
+.backup-settings { display: flex; flex-direction: column; align-items: stretch; gap: 9px; }
+.backup-settings > .settings-heading { margin-bottom: 2px; }
+.backup-settings > .button { align-self: flex-start; }
+.backup-settings .tool-versions { display: grid; gap: 3px; color: var(--secondary); font-size: 11.5px; }
+.tool-versions code { overflow: hidden; color: var(--accent); text-overflow: ellipsis; white-space: nowrap; }
+.backup-root { padding-top: 9px; border-top: 1px solid var(--line); }
 
 .density-compact .overview { margin-bottom: 16px; }
 .density-compact .coverage-card { min-height: 110px; padding-block: 9px; }

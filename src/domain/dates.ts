@@ -64,6 +64,9 @@ export function formatDuration(milliseconds: number) {
   return hours ? hours + ':' + time : time;
 }
 
-export function formatRunDuration(start: string, end: string) {
-  return formatDuration(Date.parse(end) - Date.parse(start));
+const sizeNumber = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 });
+export function formatBytes(bytes: number) {
+  const units = ['Б', 'КіБ', 'МіБ', 'ГіБ', 'ТіБ'];
+  const index = bytes > 0 ? Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))) : 0;
+  return sizeNumber.format(bytes / 1024 ** index) + ' ' + units[index];
 }

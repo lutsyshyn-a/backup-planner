@@ -1,6 +1,8 @@
-import { Bell, DatabaseBackup, FlaskConical, Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { Bell, Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { version } from '../../package.json';
-import type { Preferences } from '../domain/models';
+import type { PlannerSnapshot, Preferences } from '../domain/models';
+import { BackupSettingsPanel } from '../features/backup-settings';
+import type { PlannerService } from '../services/contracts';
 import { BrandMark } from '../ui/primitives';
 
 const themes = {
@@ -9,13 +11,13 @@ const themes = {
   system: { label: 'Системна', icon: Monitor },
 } as const;
 
-export function SettingsPage({ preferences, busy, onChange, onClear, onRestore }: {
-  preferences: Preferences;
+export function SettingsPage({ snapshot, busy, onChange, service }: {
+  snapshot: PlannerSnapshot;
   busy: boolean;
   onChange: (changes: Partial<Preferences>) => void;
-  onClear: () => void;
-  onRestore: () => void;
+  service: PlannerService;
 }) {
+  const { preferences } = snapshot;
   return (
     <>
       <div className="page-header">
@@ -50,19 +52,7 @@ export function SettingsPage({ preferences, busy, onChange, onClear, onRestore }
               />
             </div>
           </section>
-          <section className="surface settings-panel" aria-labelledby="demo-title">
-            <div className="settings-heading">
-              <span className="metric-icon tone-violet"><FlaskConical size={17} aria-hidden="true" /></span><h2 id="demo-title">Демонстраційні дані</h2>
-            </div>
-            <p className="settings-description">Відновіть шість зразків проєктів з історією або почніть із порожнього простору.</p>
-            <div className="settings-actions">
-              <button type="button" className="button button-secondary" onClick={onRestore} disabled={busy}>
-                <DatabaseBackup size={15} aria-hidden="true" /> Відновити набір
-              </button>
-              <button type="button" className="button button-danger-quiet" onClick={onClear} disabled={busy}>Очистити дані</button>
-            </div>
-            {busy && <p className="settings-description">Дочекайтеся завершення черги.</p>}
-          </section>
+          {snapshot.ready && <BackupSettingsPanel settings={snapshot.settings} tools={snapshot.toolScan} service={service} busy={busy} />}
         </div>
         <div className="settings-stack">
           <section className="surface settings-panel" aria-labelledby="notifications-title">

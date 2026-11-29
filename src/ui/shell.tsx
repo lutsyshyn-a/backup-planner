@@ -1,5 +1,5 @@
 import {
-  CalendarDays, Copy, FlaskConical, History, LayoutDashboard, Minus, Settings, Square, X,
+  CalendarDays, Copy, HardDrive, History, LayoutDashboard, Minus, Settings, Square, X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -82,10 +82,10 @@ export function Sidebar({ current, onNavigate }: { current: Section; onNavigate:
         ))}
       </nav>
       <div className="sidebar-footer">
-        <div className="demo-label" title="Демонстраційний режим. Імітація бекапів.">
-          <span className="demo-icon"><FlaskConical size={15} aria-hidden="true" /></span>
-          <span className="demo-text"><strong>Демо-режим</strong><small>Імітація бекапів</small></span>
-          <span className="demo-short" aria-hidden="true">Демо</span>
+        <div className="demo-label" title="Локальне зберігання копій PostgreSQL">
+          <span className="demo-icon"><HardDrive size={15} aria-hidden="true" /></span>
+          <span className="demo-text"><strong>Локальні копії</strong><small>PostgreSQL</small></span>
+          <span className="demo-short" aria-hidden="true">Локально</span>
         </div>
       </div>
     </aside>

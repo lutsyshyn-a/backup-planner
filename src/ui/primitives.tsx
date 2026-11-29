@@ -1,10 +1,12 @@
 import {
-  Activity, AlertCircle, Check, CircleDashed, Clock3, FileX, Layers, ShieldCheck, Timer, X,
+  Activity, AlertCircle, Check, CircleDashed, Clock3, FileX, HardDrive, KeyRound, Layers, ShieldCheck, Timer, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import type { ProjectStatus } from '../domain/selectors';
+import { stageStatuses } from '../domain/selectors';
+import { stageLabels } from '../domain/models';
 import { useAnimations } from './motion';
 
 export function BrandMark({ className = '' }: { className?: string }) {
@@ -33,10 +35,20 @@ export const statusInfo = {
   overdue: { label: 'Прострочений', tone: 'red', icon: AlertCircle },
   never: { label: 'Без запусків', tone: 'muted', icon: CircleDashed },
   queued: { label: 'У черзі', tone: 'muted', icon: Timer },
-  running: { label: 'Виконується', tone: 'violet', icon: Activity },
+  preparing: { label: stageLabels.preparing, tone: 'violet', icon: Activity },
+  'waiting-password': { label: stageLabels['waiting-password'], tone: 'amber', icon: KeyRound },
+  connecting: { label: stageLabels.connecting, tone: 'violet', icon: Activity },
+  dumping: { label: stageLabels.dumping, tone: 'violet', icon: Activity },
+  verifying: { label: stageLabels.verifying, tone: 'violet', icon: ShieldCheck },
+  finalizing: { label: stageLabels.finalizing, tone: 'violet', icon: Activity },
   success: { label: 'Успішно', tone: 'green', icon: Check },
+  warning: { label: 'З попередженнями', tone: 'amber', icon: AlertCircle },
   error: { label: 'Помилка', tone: 'red', icon: X },
-  missing: { label: 'Скрипт відсутній', tone: 'amber', icon: FileX },
+  cancelled: { label: 'Скасовано', tone: 'muted', icon: X },
+  interrupted: { label: 'Перервано', tone: 'red', icon: AlertCircle },
+  skipped: { label: 'Пропущено', tone: 'muted', icon: CircleDashed },
+  'archive-missing': { label: 'Архів відсутній', tone: 'amber', icon: FileX },
+  'disk-unavailable': { label: 'Диск недоступний', tone: 'amber', icon: HardDrive },
 } as const;
 
 export function StatusPill({ status, feedback = false, title }: { status: ProjectStatus; feedback?: boolean; title?: string }) {
@@ -47,7 +59,7 @@ export function StatusPill({ status, feedback = false, title }: { status: Projec
   return (
     <span className={'status-pill tone-' + tone} title={title}>
       <motion.span
-        key={status} className={status === 'running' ? 'live-graphic' : undefined}
+        key={status} className={stageStatuses.has(status) ? 'live-graphic' : undefined}
         animate={animate} transition={{ duration: 0.25 }} aria-hidden="true"
       >
         <Icon size={13} />

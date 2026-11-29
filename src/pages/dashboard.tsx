@@ -33,7 +33,7 @@ export function Dashboard({
         <div><h1 tabIndex={-1}>Огляд резервних копій</h1><p className="page-subtitle">{formatFullDate(now)}</p></div>
         <button
           type="button" className="button button-primary"
-          disabled={busy || !snapshot.projects.length} onClick={onRunAll}
+          disabled={!snapshot.ready || busy || !snapshot.projects.length} onClick={onRunAll}
         >
           {batch ? <span className="spinner" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
           {batch ? 'Запуски в черзі' : 'Запустити всі бекапи'}
@@ -65,7 +65,7 @@ export function Dashboard({
                 aria-pressed={snapshot.preferences.projectView === 'cards'} onClick={() => onView('cards')}
               />
             </div>
-            <button type="button" className="button button-secondary add-project" onClick={onAdd} aria-keyshortcuts="Control+N">
+            <button type="button" className="button button-secondary add-project" disabled={!snapshot.ready} onClick={onAdd} aria-keyshortcuts="Control+N">
               <Plus size={16} aria-hidden="true" /><span>Додати проєкт</span>
             </button>
           </div>
