@@ -8,7 +8,7 @@
 
 ![Головний екран у світлій темі](docs/screenshots/dashboard-light.png)
 
-1. У розділі **Releases** репозиторію завантажте NSIS-інсталятор Windows x64. Для запуску потрібен Microsoft Edge WebView2 Runtime.
+1. Завантажте NSIS-інсталятор Windows x64 з [GitHub Releases](https://github.com/lutsyshyn-a/backup-planner/releases). Для запуску потрібен Microsoft Edge WebView2 Runtime.
 2. Установіть PostgreSQL Command Line Tools. Перевірте `pg_dump`, `pg_restore` і `psql` у **Налаштування → Утиліти PostgreSQL**. Major-версія `pg_dump` має бути не старішою за сервер.
 3. Додайте проєкт і перевірте підключення. Для Supabase використайте Direct або Session pooler, для Neon — Direct із вимкненим pooling. [Покрокові інструкції](docs/BACKUPS.md)
 4. Виберіть папку, збережіть проєкт і натисніть **Запустити**. Перевірте результат у **Історія → Деталі**.

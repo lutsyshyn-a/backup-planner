@@ -6,7 +6,16 @@ Confirm the repository owner's rights to publish the code and branding under MIT
 
 ## Configure GitHub
 
-After the owner approves publication, authenticate and create the public repository. For an existing repository, verify its owner and use its existing remote.
+The confirmed repository is `lutsyshyn-a/backup-planner`. Review the remote and visibility. Change visibility only after the owner approves public publication. GitHub's notice explains the consequences of making the repository public.
+
+```powershell
+$repo = 'lutsyshyn-a/backup-planner'
+gh repo view $repo --json nameWithOwner,visibility,url
+git remote get-url origin
+gh repo edit $repo --visibility public --accept-visibility-change-consequences
+```
+
+For a new repository that does not already exist, use the equivalent initialization steps.
 
 ```powershell
 gh auth login --hostname github.com
@@ -14,7 +23,7 @@ $owner = gh api user --jq .login
 $repo = "$owner/backup-planner"
 gh repo create $repo --public --description 'Windows desktop app for local PostgreSQL, Supabase and Neon backups'
 git remote add origin "https://github.com/$repo.git"
-gh repo edit $repo --add-topic backup,postgresql,supabase,neon,tauri,windows,desktop-app,database-backup,open-source
+gh repo edit $repo --add-topic backup,postgresql,supabase,neon,tauri,rust,react,typescript,windows,desktop-app,database-backup,open-source
 ```
 
 Use `https://github.com/$repo/releases` for README download links and `https://github.com/$repo/actions/workflows/ci.yml/badge.svg` for its CI badge after the repository is configured.
@@ -23,7 +32,7 @@ If local Git reports dubious ownership, use `git -c safe.directory=D:/backuper` 
 
 ## Configure signing
 
-If a signing key already exists, reuse it. Generate a first key interactively from the repo root, using a path outside the repository. Enter a passphrase when prompted. Suppress CLI output when generating a new key.
+If a signing key already exists, reuse it. Generate a first key interactively from the repo root. Use `-w` with a path outside the repository so that the CLI writes the key to a file, then enter a passphrase when prompted.
 
 ```powershell
 $keyDir = Join-Path $env:LOCALAPPDATA 'BackupPlannerSigning'

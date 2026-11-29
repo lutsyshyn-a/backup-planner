@@ -5,6 +5,7 @@
 ![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-7668ff)
 ![Platform Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2070cb)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
+[![CI](https://github.com/lutsyshyn-a/backup-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/lutsyshyn-a/backup-planner/actions/workflows/ci.yml)
 
 [Українська](README.uk.md)
 
@@ -14,7 +15,7 @@ Backup Planner is a Windows desktop app for managing local PostgreSQL, Supabase,
 
 ## Install and make a backup
 
-1. Open **Releases** in this GitHub repository and download the Windows x64 NSIS setup file. The setup requires Windows 10 or 11 x64 and Microsoft Edge WebView2 Runtime.
+1. Download the Windows x64 NSIS setup file from [GitHub Releases](https://github.com/lutsyshyn-a/backup-planner/releases). The setup requires Windows 10 or 11 x64 and Microsoft Edge WebView2 Runtime.
 2. Install PostgreSQL Command Line Tools. In **Налаштування → Утиліти PostgreSQL**, check that the app finds `pg_dump.exe`, `pg_restore.exe` and `psql.exe` from a compatible kit. Use a pg_dump major version at least as new as the server.
 3. Add a project and enter its PostgreSQL URL or connection fields. Use a direct or Session pooler connection for Supabase, a direct endpoint for Neon, and a trusted PEM CA where needed. [Connection walkthrough](docs/BACKUPS.md)
 4. Test the connection, choose a local backup folder and start the project. Open **Історія → Деталі** to inspect the archive, verification level, duration and logs.
