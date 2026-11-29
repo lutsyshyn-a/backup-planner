@@ -7,6 +7,7 @@ use serde_json::Value;
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use tokio::sync::{Mutex, RwLock};
 use uuid::Uuid;
 
 use crate::core::archive::{
@@ -17,14 +18,17 @@ use crate::core::model::{
     BackupSettings, Connection, Failure, Preferences, ProjectFields, Provider, Result, Secret,
 };
 use crate::core::planner::{Planner, Snapshot};
+use crate::core::transfer::Configuration;
 
 pub struct PlannerState {
     pub planner: Result<Arc<Planner>>,
     pub closing: AtomicBool,
+    pub operations: RwLock<()>,
+    pub import: Mutex<Option<(Uuid, Configuration)>>,
 }
 
 impl PlannerState {
-    fn planner(&self) -> Result<&Arc<Planner>> {
+    pub(crate) fn planner(&self) -> Result<&Arc<Planner>> {
         self.planner.as_ref().map_err(Clone::clone)
     }
 }
@@ -93,6 +97,15 @@ pub enum Action {
     },
     Cancel,
     StopQueue,
+    ExportConfiguration,
+    PreviewConfiguration,
+    ImportConfiguration {
+        id: Uuid,
+        apply_settings: bool,
+    },
+    DiscardConfiguration {
+        id: Uuid,
+    },
 }
 
 fn response(value: impl Serialize) -> Result<Value> {
@@ -106,6 +119,10 @@ pub async fn planner_action(
     state: State<'_, PlannerState>,
     action: Action,
 ) -> Result<Value> {
+    let _operation = state
+        .operations
+        .try_read()
+        .map_err(|_| crate::updates::busy())?;
     let planner = state.planner()?;
     match action {
         Action::SaveProject {
@@ -188,7 +205,82 @@ pub async fn planner_action(
             planner.stop_queue()?;
             Ok(Value::Null)
         }
+        Action::ExportConfiguration => {
+            let Some(path) = configuration_dialog(&window, true).await? else {
+                return Ok(Value::Bool(false));
+            };
+            let config = planner.configuration()?;
+            tokio::task::spawn_blocking(move || config.write(&path))
+                .await
+                .map_err(|_| Failure::storage())??;
+            Ok(Value::Bool(true))
+        }
+        Action::PreviewConfiguration => {
+            let Some(path) = configuration_dialog(&window, false).await? else {
+                return Ok(Value::Null);
+            };
+            let id = Uuid::new_v4();
+            let planner = Arc::clone(planner);
+            let (config, preview) = tokio::task::spawn_blocking(move || -> Result<_> {
+                let config = Configuration::read(&path)?;
+                let preview = planner.preview_configuration(id, &config)?;
+                Ok((config, preview))
+            })
+            .await
+            .map_err(|_| Failure::storage())??;
+            *state.import.lock().await = Some((id, config));
+            response(preview)
+        }
+        Action::ImportConfiguration { id, apply_settings } => {
+            let mut pending = state.import.lock().await;
+            let Some((_, config)) = pending.as_ref().filter(|(token, _)| *token == id) else {
+                return Err(Failure::new(
+                    "configExpired",
+                    "Виберіть файл конфігурації ще раз.",
+                ));
+            };
+            let count = planner.import_configuration(config, apply_settings)?;
+            *pending = None;
+            if apply_settings {
+                planner.scan_tools().await;
+            }
+            response(count)
+        }
+        Action::DiscardConfiguration { id } => {
+            let mut pending = state.import.lock().await;
+            if pending.as_ref().is_some_and(|(token, _)| *token == id) {
+                *pending = None;
+            }
+            Ok(Value::Null)
+        }
     }
+}
+
+async fn configuration_dialog(
+    window: &WebviewWindow,
+    export: bool,
+) -> Result<Option<std::path::PathBuf>> {
+    let dialog = window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .add_filter("JSON", &["json"]);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let receive = move |path| {
+        let _ = tx.send(path);
+    };
+    if export {
+        dialog
+            .set_title("Експорт конфігурації")
+            .set_file_name("backup-planner-config.json")
+            .save_file(receive);
+    } else {
+        dialog.set_title("Імпорт конфігурації").pick_file(receive);
+    }
+    let result: Option<tauri_plugin_dialog::FilePath> = rx.await.map_err(|_| Failure::storage())?;
+    result
+        .map(|path| path.into_path().map_err(|_| Failure::storage()))
+        .transpose()
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -207,6 +299,10 @@ pub async fn planner_pick_path(
     kind: PickKind,
     initial: Option<String>,
 ) -> Result<Option<String>> {
+    let _operation = state
+        .operations
+        .try_read()
+        .map_err(|_| crate::updates::busy())?;
     let planner = state.planner()?;
     let title = match kind {
         PickKind::Backup => "Виберіть папку резервних копій",

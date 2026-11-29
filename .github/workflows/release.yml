@@ -1,0 +1,86 @@
+name: Release draft
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+  build:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release commit is on main
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release commit must be present on main.' }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: rustup override set stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: node scripts/release.mjs check $env:GITHUB_REF_NAME
+      - run: node scripts/release.mjs config src-tauri/tauri.release.generated.json
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+      - name: Build signed Windows installer
+        uses: tauri-apps/tauri-action@v1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+        with:
+          args: --target x86_64-pc-windows-msvc --config src-tauri/tauri.release.generated.json
+      - run: node scripts/release.mjs package src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-release
+          path: artifacts/release/
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-release
+          path: artifacts/release
+      - name: Create and verify draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $assets = @(Get-ChildItem -File artifacts/release)
+          if ($assets.Length -ne 4) { throw 'Incomplete release package' }
+          $argsForRelease = @($env:GITHUB_REF_NAME) + @($assets.FullName) + @('--draft','--verify-tag','--title',"Backup Planner $env:GITHUB_REF_NAME",'--notes-file',"docs/release-notes/$env:GITHUB_REF_NAME.md")
+          gh release create @argsForRelease
+          if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed. Existing releases and assets cannot be replaced.' }
+          $release = gh release view $env:GITHUB_REF_NAME --json isDraft,isPrerelease,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$release.isDraft -or $release.isPrerelease) { throw 'Unexpected release state' }
+          foreach ($asset in $assets) {
+            $remote = $release.assets | Where-Object name -eq $asset.Name
+            if (!$remote -or $remote.size -ne $asset.Length) { throw "Upload mismatch for $($asset.Name)" }
+          }

@@ -14,7 +14,7 @@ export function fixtureProject(name: string): Project {
   };
 }
 
-export async function mockDesktop(page: Page, projects: Project[] = []) {
+export async function mockDesktop(page: Page, projects: Project[] = [], offerUpdate = false) {
   const tool = { directory: 'C:\\Program Files\\PostgreSQL\\18\\bin', dumpVersion: '18.7', restoreVersion: '18.7', psqlVersion: '18.7' };
   const seed: WireSnapshot = {
     projects, history: [], preferences: defaultPreferences, settings: defaultBackupSettings,
@@ -22,7 +22,7 @@ export async function mockDesktop(page: Page, projects: Project[] = []) {
     storageIssue: false, recovered: false,
   };
 
-  await page.addInitScript(({ seed, folder, fixturePassword }) => {
+  await page.addInitScript(({ seed, folder, fixturePassword, offerUpdate }) => {
     const storage = 'test-only.planner';
     const persisted = sessionStorage.getItem(storage);
     const state: WireSnapshot = persisted ? JSON.parse(persisted) : structuredClone(seed);
@@ -125,6 +125,21 @@ export async function mockDesktop(page: Page, projects: Project[] = []) {
         case 'openFolder':
         case 'refreshArchives':
           return null;
+        case 'exportConfiguration':
+          return true;
+        case 'previewConfiguration':
+          return {
+            id: 'preview',
+            projects: [{ name: 'Каталог', duplicate: true, directoryAvailable: true, caAvailable: true },
+              { name: 'Майстерня', duplicate: false, directoryAvailable: false, caAvailable: true }],
+            warnings: [],
+          };
+        case 'importConfiguration':
+          state.projects.push({ ...structuredClone(state.projects[0]), id: crypto.randomUUID(), name: 'Майстерня' });
+          changed();
+          return 1;
+        case 'discardConfiguration':
+          return null;
         case 'start': {
           const projects = action.id ? state.projects.filter(({ id }) => id === action.id) : state.projects;
           const assignments: QueuedRun[] = projects.map(({ id }) => ({ id: crypto.randomUUID(), projectId: id }));
@@ -172,6 +187,9 @@ export async function mockDesktop(page: Page, projects: Project[] = []) {
         unregisterCallback(id: number) { callbacks.delete(id); },
         async invoke(command: string, payload: Record<string, unknown>) {
           if (command === 'planner_snapshot') return structuredClone(state);
+          if (command === 'update_status') return { version: '0.1.0', configured: offerUpdate };
+          if (command === 'update_check') return { checkedAt: '2026-11-29T10:00:00Z',
+            available: offerUpdate ? { version: '0.1.1', notes: 'Реліз для перевірки інтерфейсу\n• Покращення стабільності' } : null };
           if (command === 'planner_action') return dispatch(payload.action as PlannerAction);
           if (command === 'planner_pick_path') return payload.kind === 'tools' ? seed.toolScan.selected?.directory : folder;
           if (command === 'plugin:event|listen') {
@@ -186,5 +204,5 @@ export async function mockDesktop(page: Page, projects: Project[] = []) {
       },
       readTestClipboard: () => clipboard,
     });
-  }, { seed, folder: folderFixture, fixturePassword: fakePassword });
+  }, { seed, folder: folderFixture, fixturePassword: fakePassword, offerUpdate });
 }

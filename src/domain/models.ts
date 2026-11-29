@@ -96,6 +96,7 @@ export interface Archive {
 }
 
 export interface Preferences {
+  autoUpdates: boolean;
   theme: 'dark' | 'light' | 'system';
   animations: boolean;
   compact: boolean;
@@ -167,6 +168,7 @@ export interface PlannerSnapshot extends PlannerData {
 }
 
 export const defaultPreferences: Preferences = {
+  autoUpdates: true,
   theme: 'dark',
   animations: true,
   compact: false,

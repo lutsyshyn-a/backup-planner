@@ -119,6 +119,10 @@ function createDesktopService(): PlannerService {
     skip: (id) => mutate({ kind: 'skip', id }),
     cancel: () => mutate({ kind: 'cancel' }),
     stopQueue: () => mutate({ kind: 'stopQueue' }),
+    exportConfiguration: () => send({ kind: 'exportConfiguration' }),
+    previewConfiguration: () => send({ kind: 'previewConfiguration' }),
+    importConfiguration: (id, applySettings) => mutate({ kind: 'importConfiguration', id, applySettings }),
+    discardConfiguration: (id) => send({ kind: 'discardConfiguration', id }),
   };
 }
 

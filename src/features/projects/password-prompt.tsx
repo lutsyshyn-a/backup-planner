@@ -4,6 +4,7 @@ import type { ActiveRun } from '../../domain/models';
 import { uiError } from '../../services/application';
 import type { PlannerService } from '../../services/contracts';
 import { Modal } from '../../ui/modal';
+import { PasswordInput } from '../../ui/password-input';
 
 export function PasswordPrompt({ run, service, canStop }: { run: ActiveRun; service: PlannerService; canStop: boolean }) {
   const id = useId();
@@ -41,7 +42,7 @@ export function PasswordPrompt({ run, service, canStop }: { run: ActiveRun; serv
       )}>
       <form className="modal-body password-body form-field" id={id} onSubmit={(event) => { event.preventDefault(); void perform('submit'); }}>
         <label htmlFor={id + '-password'}>Пароль</label>
-        <input ref={password} data-initial-focus id={id + '-password'} type="password" autoComplete="new-password" aria-invalid={!!error} />
+        <PasswordInput ref={password} data-initial-focus id={id + '-password'} autoComplete="new-password" aria-invalid={!!error} disabled={pending} />
         {error && <span className="field-error" role="alert">{error}</span>}
       </form>
     </Modal>

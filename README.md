@@ -1,48 +1,39 @@
+<img align="right" width="72" alt="Backup Planner logo" src="src-tauri/icons/icon.png">
+
 # Backup Planner
 
-**0.1.0-alpha.2** · Windows 10/11 x64
+![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-7668ff)
+![Platform Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2070cb)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
 
-Локальний менеджер резервних копій PostgreSQL, Supabase та Neon. Створює стиснені архіви `.dump` інструментами PostgreSQL, перевіряє їх перед збереженням та веде історію запусків.
+[Українська](README.uk.md)
 
-## Запуск із коду
+Backup Planner is a Windows desktop app for managing local PostgreSQL, Supabase, and Neon backups. Its interface is in Ukrainian and includes light, dark, and system themes.
 
-Потрібні Node.js 22 від версії 22.13 або Node.js 24+, Rust із ціллю `x86_64-pc-windows-msvc`, Microsoft C++ Build Tools, Windows SDK та Microsoft Edge WebView2 Runtime. [Вимоги Tauri](https://v2.tauri.app/start/prerequisites/)
+![Projects in dark mode](docs/screenshots/dashboard-dark.png)
+
+## Install and make a backup
+
+1. Open **Releases** in this GitHub repository and download the Windows x64 NSIS setup file. The setup requires Windows 10 or 11 x64 and Microsoft Edge WebView2 Runtime.
+2. Install PostgreSQL Command Line Tools. In **Налаштування → Утиліти PostgreSQL**, check that the app finds `pg_dump.exe`, `pg_restore.exe` and `psql.exe` from a compatible kit. Use a pg_dump major version at least as new as the server.
+3. Add a project and enter its PostgreSQL URL or connection fields. Use a direct or Session pooler connection for Supabase, a direct endpoint for Neon, and a trusted PEM CA where needed. [Connection walkthrough](docs/BACKUPS.md)
+4. Test the connection, choose a local backup folder and start the project. Open **Історія → Деталі** to inspect the archive, verification level, duration and logs.
+
+The app creates compressed PostgreSQL custom archives (`.dump`) and verifies the catalog or reads the entire archive before publishing it. It runs one backup at a time and supports cancellation and password prompts. Passwords can be entered per run or saved in Windows Credential Manager. Connections use TLS `verify-full`. Configuration export includes project metadata and preferences. History, database archives and credentials are stored separately.
+
+**Archives are unencrypted.** Use a protected directory or BitLocker. Restore using PostgreSQL tools. Verify data, privileges, extensions and application behavior in the target environment before switching traffic. Cluster roles, object-storage files and provider settings require separate recovery procedures. [Supabase restore](docs/SUPABASE_RESTORE.md) · [Neon restore](docs/NEON_RESTORE.md)
+
+Signed GitHub Releases builds check for stable updates and ask before installing. Upgrading alpha.2 uses the new NSIS installer in place once. Tauri updater signatures protect the update package. Windows SmartScreen evaluates Authenticode separately. [Updates](docs/UPDATER.md)
+
+[More screenshots](docs/screenshots/README.md) · [Security](docs/SECURITY.md) · [Change log](CHANGELOG.md)
+
+## Development
+
+The stack is Tauri 2, Rust, React, TypeScript and Vite. Use Node.js 24 (or 22.13+ on Node 22), MSVC Rust, Microsoft C++ Build Tools, Windows SDK and WebView2. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ```powershell
 npm.cmd ci
 npm.cmd run tauri dev
 ```
 
-Для бекапів потрібні `pg_dump.exe`, `pg_restore.exe` та `psql.exe` з одного комплекту PostgreSQL Command Line Tools. У **Налаштування → Утиліти PostgreSQL** перевірте версії або виберіть папку `bin`. Major-версія `pg_dump` має відповідати серверу або бути новішою. [Довідка pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html)
-
-## Перший бекап
-
-1. У налаштуваннях перевірте утиліти й за бажанням збережіть основну папку бекапів.
-2. Додайте проєкт. Вставте URL PostgreSQL або заповніть сервер, порт, базу та користувача. За потреби виберіть CA у форматі PEM.
-3. Введіть пароль і натисніть **Перевірити підключення**. Для збереження пароля після проби введіть його знову та увімкніть відповідну галочку. За замовчуванням застосунок запитує його перед кожним запуском.
-4. Виберіть папку проєкту. Дія **Перевірити папку** покаже доступність, права запису й вільне місце. Для відсутньої папки скористайтеся **Створити папку**.
-5. Збережіть проєкт і натисніть кнопку запуску. Дочекайтеся повідомлення про створення архіву, відкрийте **Історія → Деталі** та перевірте розмір, рівень перевірки й шлях до `.dump`.
-
-Підключати Supabase і Neon допоможе [інструкція з резервного копіювання](docs/BACKUPS.md). Файли `.dump` стиснені й зберігаються без шифрування. Використовуйте захищену папку або диск із BitLocker. [Рішення з безпеки](docs/SECURITY.md)
-
-## Перевірки й збірка
-
-```powershell
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd test
-npm.cmd run test:ui
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --locked --manifest-path src-tauri/Cargo.toml
-npm.cmd run tauri build -- --target x86_64-pc-windows-msvc
-```
-
-Тести Playwright використовують Google Chrome і тестовий транспорт IPC. Справжня інтеграційна перевірка PostgreSQL використовує окремий кластер на `127.0.0.1` і запускається командою `cargo test --locked --manifest-path src-tauri/Cargo.toml real_windows_backup_restore_queue_and_cancellation -- --ignored`. Потрібні `initdb.exe`, `postgres.exe`, клієнтські утиліти й OpenSSL. Змінні `BACKUP_PLANNER_PG_BIN` і `BACKUP_PLANNER_TEST_OPENSSL` задають їхні шляхи для тесту.
-
-Перший запуск alpha.2 містить порожній робочий простір. За наявності alpha.1 переносяться лише параметри інтерфейсу. Початковий код попередньої версії позначено локальним тегом `v0.1.0-alpha.1`.
-
-- [Архітектура](docs/ARCHITECTURE.md)
-- [Дизайн-система](docs/DESIGN-SYSTEM.md)
-- [План розвитку](docs/ROADMAP.md)
-- [Журнал змін](CHANGELOG.md)
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Release process](docs/RELEASING.md) · [MIT license](LICENSE) · [Inter font license](docs/INTER-LICENSE.txt)

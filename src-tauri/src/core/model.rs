@@ -174,6 +174,8 @@ pub enum ProjectView {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Preferences {
+    #[serde(default = "auto_updates_default")]
+    pub auto_updates: bool,
     pub theme: Theme,
     pub animations: bool,
     pub compact: bool,
@@ -184,6 +186,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            auto_updates: auto_updates_default(),
             theme: Theme::Dark,
             animations: true,
             compact: false,
@@ -191,6 +194,10 @@ impl Default for Preferences {
             project_view: ProjectView::List,
         }
     }
+}
+
+fn auto_updates_default() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -9,6 +9,7 @@ export function legacyPreferences(serialized: string | null): Preferences | null
       || !['all', 'errors', 'off'].includes(value.notifications)
       || !['list', 'cards'].includes(value.projectView)) return null;
     return {
+      autoUpdates: true,
       theme: value.theme, animations: value.animations, compact: value.compact,
       notifications: value.notifications, projectView: value.projectView,
     };

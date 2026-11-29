@@ -9,6 +9,11 @@ export interface PlannerError {
 export type PickKind = 'backup' | 'root' | 'tools' | 'ca';
 export interface DirectoryInfo { freeBytes: number }
 export interface ConnectionReport { serverVersion: string; dumpVersion: string }
+export interface ConfigurationPreview {
+  id: string;
+  warnings: string[];
+  projects: { name: string; duplicate: boolean; directoryAvailable: boolean; caAvailable: boolean }[];
+}
 type Provider = ProjectDraft['provider'];
 
 export type PlannerAction =
@@ -27,7 +32,11 @@ export type PlannerAction =
   | { kind: 'password'; id: string; password: string }
   | { kind: 'skip'; id: string }
   | { kind: 'cancel' }
-  | { kind: 'stopQueue' };
+  | { kind: 'stopQueue' }
+  | { kind: 'exportConfiguration' }
+  | { kind: 'previewConfiguration' }
+  | { kind: 'importConfiguration'; id: string; applySettings: boolean }
+  | { kind: 'discardConfiguration'; id: string };
 
 export interface PlannerService {
   initialize(): Promise<void>;
@@ -50,4 +59,8 @@ export interface PlannerService {
   skip(id: string): Promise<void>;
   cancel(): Promise<void>;
   stopQueue(): Promise<void>;
+  exportConfiguration(): Promise<boolean>;
+  previewConfiguration(): Promise<ConfigurationPreview | null>;
+  importConfiguration(id: string, applySettings: boolean): Promise<number>;
+  discardConfiguration(id: string): Promise<void>;
 }

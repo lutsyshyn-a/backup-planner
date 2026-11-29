@@ -2,6 +2,7 @@
 
 mod core;
 mod ipc;
+mod updates;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -18,6 +19,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(
@@ -52,7 +54,10 @@ fn main() {
             app.manage(PlannerState {
                 planner,
                 closing: AtomicBool::new(false),
+                operations: tokio::sync::RwLock::new(()),
+                import: tokio::sync::Mutex::new(None),
             });
+            app.manage(updates::Updates::default());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -61,6 +66,10 @@ fn main() {
                     return;
                 };
                 let Ok(planner) = &state.planner else {
+                    return;
+                };
+                let Ok(_operation) = state.operations.try_read() else {
+                    api.prevent_close();
                     return;
                 };
                 if !planner.busy() {
@@ -81,7 +90,11 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             ipc::planner_snapshot,
             ipc::planner_action,
-            ipc::planner_pick_path
+            ipc::planner_pick_path,
+            updates::update_status,
+            updates::update_check,
+            updates::update_install,
+            updates::open_releases
         ])
         .run(tauri::generate_context!())
         .expect("could not start Backup Planner");

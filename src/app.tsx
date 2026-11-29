@@ -9,6 +9,7 @@ import { LogConsole } from './features/console/log-console';
 import { RunDetails } from './features/console/run-details';
 import { PasswordPrompt } from './features/projects/password-prompt';
 import { ProjectEditor } from './features/projects/project-editor';
+import { UpdateDialog, useUpdates } from './features/updates';
 import { CalendarPage } from './pages/calendar';
 import { Dashboard } from './pages/dashboard';
 import { HistoryPage } from './pages/history';
@@ -59,6 +60,7 @@ export function App({ service = planner }: { service?: PlannerService }) {
     setToasts((current) => [...current.slice(-2), { ...notice, id }]);
   }, []);
   const dismissToast = useCallback((id: string) => setToasts((current) => current.filter((notice) => notice.id !== id)), []);
+  const updates = useUpdates(snapshot.ready, preferences.autoUpdates, notify);
   useEffect(() => service.onRunFinished((run) => {
     const mode = service.getSnapshot().preferences.notifications;
     const problem = ['error', 'interrupted', 'warning'].includes(run.outcome);
@@ -149,7 +151,7 @@ export function App({ service = planner }: { service?: PlannerService }) {
     ),
     calendar: <CalendarPage projects={snapshot.projects} history={snapshot.history} onLogs={showLogs} />,
     settings: (
-      <SettingsPage snapshot={snapshot} busy={isBusy(snapshot)} service={service}
+      <SettingsPage snapshot={snapshot} busy={isBusy(snapshot)} service={service} updates={updates}
         onChange={(changes) => void service.setPreferences(changes).catch(failed)} />
     ),
   }[section];
@@ -199,6 +201,7 @@ export function App({ service = planner }: { service?: PlannerService }) {
             onLogs={() => { showLogs(details); closeDialog(); }} onFolder={() => void service.openFolder({ archive: details.id }).catch(failed)} />}
           {!dialog && waiting && <PasswordPrompt key={waiting.id} run={waiting} service={service}
             canStop={snapshot.queue.length > 0 || !!snapshot.batch && snapshot.batch.completed < snapshot.batch.total} />}
+          {!dialog && !waiting && updates.prompt && updates.available && <UpdateDialog key="update" updates={updates} busy={isBusy(snapshot)} />}
         </AnimatePresence>
       </MotionConfig>
     </AnimationContext.Provider>

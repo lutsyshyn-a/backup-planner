@@ -6,6 +6,7 @@ pub mod planner;
 pub mod process;
 pub mod store;
 pub mod tools;
+pub mod transfer;
 pub mod windows;
 
 #[cfg(all(test, windows))]

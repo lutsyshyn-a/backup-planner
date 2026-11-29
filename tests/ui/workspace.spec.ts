@@ -39,6 +39,13 @@ test('autofills a PostgreSQL URL, tests the connection and accepts the directory
   await expect(dialog.getByLabel('Сервер (host)')).toHaveValue('ep-demo.example.invalid');
   await expect(dialog.getByRole('textbox', { name: 'База даних', exact: true })).toHaveValue('db=name');
   await expect(dialog.getByLabel('Рядок підключення')).toHaveValue('');
+  const password = dialog.getByLabel('Пароль', { exact: true });
+  await expect(password).toHaveAttribute('type', 'password');
+  await dialog.getByRole('button', { name: 'Показати пароль', exact: true }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toHaveValue(fakePassword);
+  await dialog.getByRole('button', { name: 'Приховати пароль', exact: true }).click();
+  await expect(password).toHaveAttribute('type', 'password');
   await dialog.getByRole('button', { name: 'Перевірити підключення' }).click();
   await expect(dialog.getByText(/Підключено до PostgreSQL 18.7/)).toBeVisible();
   await expect(dialog.getByLabel('Пароль', { exact: true })).toHaveValue('');
@@ -73,6 +80,8 @@ test('shows password, sequential batch status, logs and archive details', async 
   await prompt.getByRole('button', { name: 'Пропустити' }).click();
   await expect(prompt).toContainText('Тест Б');
   await prompt.getByLabel('Пароль', { exact: true }).fill(fakePassword);
+  await prompt.getByRole('button', { name: 'Показати пароль', exact: true }).click();
+  await expect(prompt.getByLabel('Пароль', { exact: true })).toHaveAttribute('type', 'text');
   await prompt.getByRole('button', { name: 'Продовжити' }).click();
   const progress = page.getByRole('progressbar');
   await expect(progress).toBeVisible();

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Backup Planner",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0",
   "identifier": "ua.backupplanner.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -37,6 +37,10 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../docs/INTER-LICENSE.txt": "INTER-LICENSE.txt"
+    },
     "windows": {
       "webviewInstallMode": { "type": "skip" },
       "nsis": { "languages": ["Ukrainian"] }

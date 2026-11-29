@@ -1,7 +1,10 @@
 import { Bell, Monitor, Moon, Palette, Sun } from 'lucide-react';
-import { version } from '../../package.json';
+import { useState } from 'react';
 import type { PlannerSnapshot, Preferences } from '../domain/models';
 import { BackupSettingsPanel } from '../features/backup-settings';
+import { ConfigurationPanel } from '../features/configuration-panel';
+import { UpdatePanel } from '../features/updates';
+import type { useUpdates } from '../features/updates';
 import type { PlannerService } from '../services/contracts';
 import { BrandMark } from '../ui/primitives';
 
@@ -11,13 +14,15 @@ const themes = {
   system: { label: 'Системна', icon: Monitor },
 } as const;
 
-export function SettingsPage({ snapshot, busy, onChange, service }: {
+export function SettingsPage({ snapshot, busy, onChange, service, updates }: {
   snapshot: PlannerSnapshot;
   busy: boolean;
   onChange: (changes: Partial<Preferences>) => void;
   service: PlannerService;
+  updates: ReturnType<typeof useUpdates>;
 }) {
   const { preferences } = snapshot;
+  const [configRevision, setConfigRevision] = useState(0);
   return (
     <>
       <div className="page-header">
@@ -52,7 +57,7 @@ export function SettingsPage({ snapshot, busy, onChange, service }: {
               />
             </div>
           </section>
-          {snapshot.ready && <BackupSettingsPanel settings={snapshot.settings} tools={snapshot.toolScan} service={service} busy={busy} />}
+          {snapshot.ready && <BackupSettingsPanel key={configRevision} settings={snapshot.settings} tools={snapshot.toolScan} service={service} busy={busy} />}
         </div>
         <div className="settings-stack">
           <section className="surface settings-panel" aria-labelledby="notifications-title">
@@ -68,10 +73,14 @@ export function SettingsPage({ snapshot, busy, onChange, service }: {
               </select>
             </label>
           </section>
+          {snapshot.ready && <>
+            <UpdatePanel updates={updates} automatic={preferences.autoUpdates} onAutomatic={(autoUpdates) => onChange({ autoUpdates })} />
+            <ConfigurationPanel service={service} busy={busy} onImported={() => setConfigRevision((value) => value + 1)} />
+          </>}
           <section className="surface settings-panel about-panel" aria-labelledby="about-title">
             <div className="about-identity">
               <BrandMark />
-              <div><h2 id="about-title">Backup Planner</h2><p className="settings-description">Версія {version}</p></div>
+              <div><h2 id="about-title">Backup Planner</h2>{updates.status && <p className="settings-description">Версія {updates.status.version}</p>}</div>
             </div>
             <p className="settings-description">Локальний планер резервних копій для Windows 10/11 x64.</p>
           </section>

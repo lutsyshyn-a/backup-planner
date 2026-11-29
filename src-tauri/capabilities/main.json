@@ -15,6 +15,10 @@
     "clipboard-manager:allow-write-text",
     "allow-planner-snapshot",
     "allow-planner-action",
-    "allow-planner-pick-path"
+    "allow-planner-pick-path",
+    "allow-update-status",
+    "allow-update-check",
+    "allow-update-install",
+    "allow-open-releases"
   ]
 }

@@ -16,6 +16,7 @@ use super::engine::{self, Backup, Complete, ConnectionReport, DatabaseTarget, Pr
 use super::model::*;
 use super::store::{Data, Store};
 use super::tools::{self, ToolInfo, ToolScan};
+use super::transfer::{Configuration, ImportPreview};
 use super::windows::Vault;
 
 pub struct Planner {
@@ -952,6 +953,73 @@ impl Planner {
 
     pub fn busy(&self) -> bool {
         self.state().worker
+    }
+
+    pub fn flush_for_update(&self) -> Result<()> {
+        let mut state = self.state();
+        if state.worker || state.data.pending.is_some() || self.shutdown.is_cancelled() {
+            return Err(Failure::new(
+                "busy",
+                "Дочекайтеся завершення резервного копіювання.",
+            ));
+        }
+        let next = state.data.clone();
+        self.commit(&mut state, next)
+    }
+
+    pub fn configuration(&self) -> Result<Configuration> {
+        let state = self.state();
+        Configuration::snapshot(
+            &state.data.projects,
+            state.data.preferences.clone(),
+            state.data.settings.clone(),
+        )
+    }
+
+    pub fn preview_configuration(&self, id: Uuid, config: &Configuration) -> Result<ImportPreview> {
+        let projects = self.state().data.projects.clone();
+        config.preview(id, &projects)
+    }
+
+    pub fn import_configuration(
+        &self,
+        config: &Configuration,
+        apply_settings: bool,
+    ) -> Result<usize> {
+        let mut state = self.state();
+        self.available_for_edit(&state, None)?;
+        if state.worker {
+            return Err(crate::updates::busy());
+        }
+        let projects = config.projects_for(&state.data.projects)?;
+        let imported = projects.len();
+        let mut next = state.data.clone();
+        next.projects.extend(projects);
+        if apply_settings {
+            next.preferences = config.preferences.clone();
+            next.preferences_initialized = true;
+            let imported_tools = &config.settings.tool_directory;
+            let trusted = imported_tools.is_empty()
+                || state.chosen_tools.as_ref() == Some(imported_tools)
+                || state
+                    .tools
+                    .candidates
+                    .iter()
+                    .any(|tool| tool.directory == *imported_tools);
+            let current_tools = next.settings.tool_directory.clone();
+            next.settings = config.settings.clone();
+            if !trusted {
+                next.settings.tool_directory = current_tools;
+            }
+        }
+        let tools_changed = next.settings.tool_directory != state.data.settings.tool_directory;
+        self.commit(&mut state, next)?;
+        if tools_changed {
+            state.tools.selected = None;
+        }
+        drop(state);
+        self.signal();
+        Ok(imported)
     }
 
     pub async fn close(&self) {

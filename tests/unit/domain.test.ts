@@ -40,8 +40,8 @@ describe('archive freshness and old UI preferences', () => {
   it('migrates only the five whitelisted alpha.1 preferences', () => {
     const settings = { theme: 'light', animations: false, compact: true, notifications: 'errors', projectView: 'cards' };
     expect(legacyPreferences(JSON.stringify({
-      preferences: { ...settings, embedded: 'ignore' }, projects: [project], history: [run],
-    }))).toEqual(settings);
+      preferences: { ...settings, autoUpdates: false, embedded: 'ignore' }, projects: [project], history: [run],
+    }))).toEqual({ ...settings, autoUpdates: true });
     expect(legacyPreferences('bad json')).toBeNull();
     expect(legacyPreferences(JSON.stringify({ preferences: { ...settings, theme: 'other' } }))).toBeNull();
   });

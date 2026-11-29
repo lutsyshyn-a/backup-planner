@@ -238,7 +238,7 @@ export function ProjectEditor({ project, backupRoot, service, onDismiss, onSaved
             ))}
           </div>
           <Field name="password" label="Пароль" error={fieldError('password')}>
-            <input id="password" name="password" type="password" ref={passwordInput} autoComplete="new-password"
+            <PasswordInput id="password" name="password" ref={passwordInput} autoComplete="new-password"
               placeholder={project?.rememberPassword ? 'Введіть, щоб замінити збережений' : 'Для перевірки або збереження пароля'} />
           </Field>
           <label className="check-option">
@@ -278,3 +278,4 @@ export function ProjectEditor({ project, backupRoot, service, onDismiss, onSaved
     </Modal>
   );
 }
+import { PasswordInput } from '../../ui/password-input';

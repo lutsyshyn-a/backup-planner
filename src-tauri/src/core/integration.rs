@@ -440,6 +440,7 @@ async fn real_windows_backup_restore_queue_and_cancellation() {
     }
     planner.enqueue(Some(prompt.id)).unwrap();
     let asked = wait_stage(&planner, "waiting-password").await;
+    assert!(planner.flush_for_update().is_err());
     planner
         .answer(
             asked,
@@ -449,6 +450,7 @@ async fn real_windows_backup_restore_queue_and_cancellation() {
     wait_stage(&planner, "dumping").await;
     planner.cancel_current().unwrap();
     idle(&planner).await;
+    planner.flush_for_update().unwrap();
     holding.cancel();
     let _ = lock_task.await.unwrap();
     let records = Store::new(app_data.clone()).load().unwrap().0.history;
